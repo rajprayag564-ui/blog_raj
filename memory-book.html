@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Book</title>
+    <style>
+        :root {
+            --book-width: 350px;
+            --book-height: 500px;
+            --page-bg: #fdfaf7;
+            --cover-bg: #2c3e50;
+            --text-color: #333;
+            --cover-text-color: #ecf0f1;
+            --font-serif: 'Georgia', serif;
+            --transition-speed: 0.8s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #e0e0e0;
+            font-family: var(--font-serif);
+            overflow: hidden; /* Prevent scroll on mobile during swipes */
+        }
+
+        .scene {
+            width: var(--book-width);
+            height: var(--book-height);
+            perspective: 1500px;
+            position: relative;
+        }
+
+        .book {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        .sheet {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            transform-origin: left;
+            transition: transform var(--transition-speed) cubic-bezier(0.645, 0.045, 0.355, 1);
+            transform-style: preserve-3d;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 0 10px 10px 0;
+        }
+
+        .front, .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background-color: var(--page-bg);
+            border: 1px solid #ddd;
+            border-radius: 0 10px 10px 0;
+            text-align: center;
+        }
+
+        .back {
+            transform: rotateY(180deg);
+            border-radius: 10px 0 0 10px; /* Flip border radius for back */
+            border-left: 1px solid #ddd;
+            border-right: none;
+        }
+
+        /* Cover Styles */
+        #cover-sheet .front {
+            background-color: var(--cover-bg);
+            color: var(--cover-text-color);
+            border: 2px solid #1a252f;
+            z-index: 2;
+        }
+
+        #cover-sheet .back {
+             background-color: var(--page-bg); /* Inner cover */
+        }
+
+        .cover-title {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+
+        .cover-date {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            font-style: italic;
+            opacity: 0.9;
+        }
+
+        .btn-open {
+            padding: 10px 25px;
+            font-family: var(--font-serif);
+            font-size: 1rem;
+            color: var(--cover-bg);
+            background-color: #fff;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-open:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        /* Page Content Styles */
+        .page-image {
+            width: 100%;
+            height: 50%;
+            object-fit: cover;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+            background-color: #eee; /* Placeholder color */
+        }
+
+        .page-text {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: var(--text-color);
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 10px;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .front .page-number { right: 15px; }
+        .back .page-number { left: 15px; }
+
+        /* Back Cover Styles */
+        .closing-message {
+            font-size: 1.5rem;
+            font-style: italic;
+            color: var(--cover-bg);
+        }
+
+        /* Sheet Flipping Classes */
+        .flipped {
+            transform: rotateY(-180deg);
+        }
+
+        /* Z-Index Handling */
+        /* Will be handled by JS for dynamic stacking */
+
+        /* Mobile Responsiveness */
+        @media (max-width: 600px) {
+            :root {
+                --book-width: 90vw;
+                --book-height: 80vh; /* Taller on mobile to fit content */
+            }
+
+            .cover-title {
+                font-size: 1.5rem;
+            }
+
+            .page-text {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="scene">
+    <div class="book" id="book">
+        <!-- Sheets will be injected here by JavaScript -->
+    </div>
+</div>
+
+<script>
+    /**
+     * CONFIGURATION SECTION
+     * Edit this object to customize the book's content.
+     */
+    const bookConfig = {
+        title: "My Memory Book",
+        date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long' }),
+        pages: [
+            {
+                image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+                text: "A beautiful landscape to start our journey. Nature whispers the oldest stories."
+            },
+            {
+                image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=80",
+                text: "Travel opens the mind and fills the heart with new adventures and memories."
+            },
+            {
+                image: "https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=600&q=80",
+                text: "Serenity is found in the quiet moments, watching the sun dip below the horizon."
+            },
+            {
+                image: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&q=80",
+                text: "Deep forests hold secrets of the past, standing tall through the ages."
+            },
+            {
+                image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=80",
+                text: "The path may be long, but every step is a memory etched in time."
+            }
+        ],
+        closingMessage: "Thank you for sharing these memories."
+    };
+
+    /**
+     * LOGIC SECTION
+     */
+    const bookContainer = document.getElementById('book');
+    let sheets = [];
+    let currentSheetIndex = 0; // 0 means cover is visible (not flipped)
+
+    function initBook() {
+        // Clear existing content
+        bookContainer.innerHTML = '';
+        sheets = [];
+
+        // 1. Create Cover Sheet
+        const coverSheet = createSheet('cover-sheet', 100);
+
+        // Front of Cover
+        const coverFront = document.createElement('div');
+        coverFront.className = 'front';
+        coverFront.innerHTML = `
+            <h1 class="cover-title">${bookConfig.title}</h1>
+            <p class="cover-date">${bookConfig.date}</p>
+            <button class="btn-open" onclick="flipNext()">Open</button>
+        `;
+
+        // Back of Cover (can be blank or inner cover)
+        const coverBack = document.createElement('div');
+        coverBack.className = 'back';
+        coverBack.innerHTML = `<p style="color: #888;"><i>(Inner Cover)</i></p>`; // Simple inner cover
+
+        coverSheet.appendChild(coverFront);
+        coverSheet.appendChild(coverBack);
+        bookContainer.appendChild(coverSheet);
+        sheets.push(coverSheet);
+
+        // 2. Create Content Sheets
+        // Logic: 2 pages per sheet (Front = Page N, Back = Page N+1)
+        // We have 5 pages.
+        // Sheet 1: Front (Page 1), Back (Page 2)
+        // Sheet 2: Front (Page 3), Back (Page 4)
+        // Sheet 3: Front (Page 5), Back (Closing Message)
+
+        const totalContentSheets = Math.ceil((bookConfig.pages.length + 1) / 2);
+        // +1 for closing message space if needed, roughly.
+        // Let's iterate explicitly.
+
+        let pageIndex = 0;
+        const totalPages = bookConfig.pages.length;
+
+        // Determine how many sheets we need.
+        // Page 1, 2 -> Sheet 1
+        // Page 3, 4 -> Sheet 2
+        // Page 5, End -> Sheet 3
+
+        const contentSheetCount = Math.ceil((totalPages + 1) / 2); // +1 for closing page
+
+        for (let i = 0; i < contentSheetCount; i++) {
+            const sheet = createSheet(`sheet-${i}`, 99 - i);
+
+            // Front Face
+            const frontPageIndex = i * 2;
+            const frontDiv = document.createElement('div');
+            frontDiv.className = 'front';
+
+            if (frontPageIndex < totalPages) {
+                renderPageContent(frontDiv, bookConfig.pages[frontPageIndex], frontPageIndex + 1);
+            } else {
+                 // Should not happen with current logic if we handle closing correctly
+                 frontDiv.innerHTML = `<div class="closing-message">${bookConfig.closingMessage}</div>`;
+            }
+
+            // Back Face
+            const backPageIndex = i * 2 + 1;
+            const backDiv = document.createElement('div');
+            backDiv.className = 'back';
+
+            if (backPageIndex < totalPages) {
+                 renderPageContent(backDiv, bookConfig.pages[backPageIndex], backPageIndex + 1);
+            } else {
+                 // Closing message
+                 backDiv.innerHTML = `<div class="closing-message">${bookConfig.closingMessage}</div>`;
+            }
+
+            sheet.appendChild(frontDiv);
+            sheet.appendChild(backDiv);
+            bookContainer.appendChild(sheet);
+            sheets.push(sheet);
+        }
+
+        // Initialize Z-Indexes
+        updateZIndexes();
+    }
+
+    function createSheet(id, zIndex) {
+        const div = document.createElement('div');
+        div.className = 'sheet';
+        div.id = id;
+        div.style.zIndex = zIndex;
+
+        // Click to flip
+        div.addEventListener('click', (e) => {
+            // If clicking the button, don't trigger this click
+            if (e.target.tagName === 'BUTTON') return;
+
+            // Determine if we are clicking the right side (front) or left side (back)
+            // But visually, the sheet is either flipped or not.
+            // If not flipped, we see front. Click -> Flip Next.
+            // If flipped, we see back. Click -> Flip Prev.
+
+            const isFlipped = div.classList.contains('flipped');
+            if (!isFlipped) {
+                flipNext();
+            } else {
+                flipPrev();
+            }
+        });
+
+        return div;
+    }
+
+    function renderPageContent(container, data, pageNum) {
+        container.innerHTML = `
+            <img src="${data.image}" alt="Page Image" class="page-image">
+            <div class="page-text">${data.text}</div>
+            <span class="page-number">${pageNum}</span>
+        `;
+    }
+
+    // Navigation Logic
+    function flipNext() {
+        if (currentSheetIndex < sheets.length) {
+            sheets[currentSheetIndex].classList.add('flipped');
+            currentSheetIndex++;
+            updateZIndexes();
+        }
+    }
+
+    function flipPrev() {
+        if (currentSheetIndex > 0) {
+            currentSheetIndex--;
+            sheets[currentSheetIndex].classList.remove('flipped');
+            updateZIndexes();
+        }
+    }
+
+    function updateZIndexes() {
+        // Standard z-index logic for a book stack
+        // Unflipped sheets: Stacked normally (0 is top, N is bottom)
+        // Flipped sheets: Stacked inversely on the left (0 is bottom, N is top of left stack)
+
+        sheets.forEach((sheet, index) => {
+            if (index < currentSheetIndex) {
+                // Sheet is flipped (on the left side)
+                // The most recently flipped sheet should be on top of the left stack.
+                // So index 0 (cover) is at bottom, index currentSheetIndex-1 is on top.
+                sheet.style.zIndex = index + 1;
+            } else {
+                // Sheet is not flipped (on the right side)
+                // The first unflipped sheet should be on top.
+                // So index currentSheetIndex is on top, last index is on bottom.
+                sheet.style.zIndex = sheets.length - index;
+            }
+        });
+    }
+
+    // Touch Support for Mobile
+    let touchStartX = 0;
+    let touchEndX = 0;
+    const swipeThreshold = 50;
+
+    document.addEventListener('touchstart', e => {
+        touchStartX = e.changedTouches[0].screenX;
+    });
+
+    document.addEventListener('touchend', e => {
+        touchEndX = e.changedTouches[0].screenX;
+        handleSwipe();
+    });
+
+    function handleSwipe() {
+        if (touchEndX < touchStartX - swipeThreshold) {
+            // Swipe Left -> Next Page
+            flipNext();
+        }
+        if (touchEndX > touchStartX + swipeThreshold) {
+            // Swipe Right -> Prev Page
+            flipPrev();
+        }
+    }
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', initBook);
+
+</script>
+</body>
+</html>
