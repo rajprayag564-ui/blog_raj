@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Book</title>
+    <style>
+        :root {
+            --book-width: 400px;
+            --book-height: 550px;
+            --bg-color: #f5f5f5;
+            --paper-color: #fff;
+            --shadow-color: rgba(0, 0, 0, 0.2);
+            --text-color: #333;
+            --accent-color: #8b5a2b; /* Brownish/Leather tone */
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+            font-family: 'Playfair Display', serif; /* Elegant serif font */
+            overflow: hidden;
+        }
+
+        /* 3D Container */
+        .scene {
+            width: var(--book-width);
+            height: var(--book-height);
+            perspective: 1500px;
+            position: relative;
+        }
+
+        .book {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 1s;
+        }
+
+        /* Pages */
+        .page {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            transition: transform 1s cubic-bezier(0.645, 0.045, 0.355, 1); /* Smooth easing */
+            cursor: pointer;
+            box-shadow: 0 4px 10px var(--shadow-color);
+            border-radius: 5px 15px 15px 5px;
+            background-color: var(--paper-color);
+        }
+
+        /* Page faces */
+        .front, .back {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            background-color: var(--paper-color);
+            border: 1px solid #ddd;
+            border-radius: 5px 15px 15px 5px;
+        }
+
+        .back {
+            transform: rotateY(180deg);
+        }
+
+        .flipped {
+            transform: rotateY(-180deg);
+            z-index: 1000; /* Ensure flipped page stays on top during transition if needed, though JS handles Z */
+        }
+
+        /* Content Styling */
+        h1, h2, h3 {
+            margin: 10px 0;
+            color: var(--accent-color);
+            text-align: center;
+        }
+
+        p {
+            font-size: 1rem;
+            line-height: 1.6;
+            color: var(--text-color);
+            text-align: center;
+            max-width: 90%;
+        }
+
+        .image-placeholder {
+            width: 90%;
+            height: 50%;
+            background-color: #eee;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .image-placeholder img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-top: 20px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background-color: #6d4621;
+        }
+
+        /* Specific Page Styles */
+        .cover-front {
+            background: linear-gradient(135deg, #fdfbf7 0%, #fff 100%);
+            border-left: 10px solid var(--accent-color);
+        }
+
+        .cover-back {
+            background: linear-gradient(135deg, #fdfbf7 0%, #fff 100%);
+            border-right: 10px solid var(--accent-color);
+        }
+
+        /* Navigation hints */
+        .hint {
+            position: absolute;
+            bottom: 20px;
+            font-size: 0.8rem;
+            color: #888;
+            opacity: 0.7;
+        }
+
+        /* Z-Index Management (JS will handle dynamic z-index) */
+        /* Initially, cover is on top */
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            :root {
+                --book-width: 90vw;
+                --book-height: 80vh;
+            }
+
+            .scene {
+                perspective: 1000px; /* Adjust perspective for smaller screens */
+            }
+
+            h1 { font-size: 1.5rem; }
+            p { font-size: 0.9rem; }
+        }
+    </style>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div class="scene">
+        <div class="book" id="book">
+            <!-- Pages will be injected here by JS -->
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration Section ---
+        // Easily replace content here without breaking layout.
+        const bookContent = {
+            cover: {
+                title: "My Memory Book",
+                date: "October 2023",
+                buttonText: "Open"
+            },
+            pages: [
+                {
+                    image: "https://via.placeholder.com/400x300?text=Memory+1",
+                    caption: "A beautiful day at the park. The sun was shining, and the birds were singing. A perfect moment frozen in time."
+                },
+                {
+                    image: "https://via.placeholder.com/400x300?text=Memory+2",
+                    caption: "Celebrating a milestone with friends. Laughter filled the air as we toasted to new beginnings."
+                },
+                {
+                    image: "https://via.placeholder.com/400x300?text=Memory+3",
+                    caption: "The serene view from the mountaintop. The climb was tough, but the breathtaking panorama made it all worthwhile."
+                },
+                {
+                    image: "https://via.placeholder.com/400x300?text=Memory+4",
+                    caption: "An unexpected adventure in the city. Turning a corner to find hidden gems and vibrant street art."
+                },
+                {
+                    image: "https://via.placeholder.com/400x300?text=Memory+5",
+                    caption: "Quiet reflection by the lake. The gentle ripples on the water mirrored the calmness in my soul."
+                }
+            ],
+            backCover: {
+                message: "Thank you for sharing these memories.",
+                subMessage: "Until next time..."
+            }
+        };
+
+        // --- Application Logic ---
+
+        const book = document.getElementById('book');
+        let currentPage = 0; // 0 is cover closed
+        let totalPages = 0; // Will be calculated
+
+        function initBook() {
+            let html = '';
+            let zIndex = 100;
+
+            // 2. Content Pages
+            // We need to pair content.
+            // In a real book:
+            // Page 0 (Cover) -> Back is left side.
+            // Page 1 Div -> Front is Right Side (Content 1). Back is Left Side (Content 2).
+            // Page 2 Div -> Front is Right Side (Content 3). Back is Left Side (Content 4).
+            // Wait, simpler model for 3D CSS:
+            // Each "page" div is a physical leaf.
+            // Leaf 1: Front=Cover, Back=Empty/Deco
+            // Leaf 2: Front=Memory 1, Back=Memory 2
+            // Leaf 3: Front=Memory 3, Back=Memory 4
+            // Leaf 4: Front=Memory 5, Back=Closing
+
+            // Let's adjust structure to match user request: "5 empty template pages".
+            // If we have 5 *content* pages, and it's a book:
+            // Leaf 1: Front=Cover, Back=Empty(Left)
+            // Leaf 2: Front=Memory 1(Right), Back=Memory 2(Left)
+            // Leaf 3: Front=Memory 3(Right), Back=Memory 4(Left)
+            // Leaf 4: Front=Memory 5(Right), Back=Closing(Left/Back Cover)
+
+            // Actually, for a simple stack effect where clicking flips it:
+            // Each div is a sheet.
+            // Sheet 0: Front=Cover, Back=Page 1 (Left side... wait).
+
+            // Standard CSS Book:
+            // All pages rooted at right.
+            // Flip transforms -180deg.
+            // Sheet 1: Front (Cover), Back (Page 1 content? No, Back of cover).
+            // Sheet 2: Front (Page 1 content), Back (Page 2 content).
+
+            // Let's stick to the prompt's structure:
+            // Front Cover.
+            // 5 Pages (Image + Text).
+            // Back Cover.
+
+            // Let's map this to sheets (leaves).
+            // Leaf 0: Front=Cover, Back=Blank/Deco
+            // Leaf 1: Front=Page 1, Back=Page 2
+            // Leaf 2: Front=Page 3, Back=Page 4
+            // Leaf 3: Front=Page 5, Back=Back Cover
+
+            // This accommodates 5 content pages.
+            // Page 1 is on Leaf 1 Front.
+            // Page 2 is on Leaf 1 Back.
+            // Page 3 is on Leaf 2 Front.
+            // Page 4 is on Leaf 2 Back.
+            // Page 5 is on Leaf 3 Front.
+            // Back Cover is on Leaf 3 Back.
+
+            // Total Leaves = 1 (Cover) + ceil(5/2) = 1 + 3 = 4 leaves.
+            // Wait, 5 pages means 5 separate content entries.
+            // Leaf 0: F=Cover, B=Empty
+            // Leaf 1: F=Page 1, B=Page 2
+            // Leaf 2: F=Page 3, B=Page 4
+            // Leaf 3: F=Page 5, B=Back Cover
+
+            // Let's build the leaves dynamically.
+
+            const leaves = [];
+
+            // Leaf 0 (Cover)
+            leaves.push({
+                front: `<div class="front cover-front">
+                            <h1>${bookContent.cover.title}</h1>
+                            <p>${bookContent.cover.date}</p>
+                            <button class="btn" onclick="nextPage()">Open</button>
+                            <span class="hint">Tap right edge or swipe left to turn</span>
+                        </div>`,
+                back: `<div class="back" style="background:#fff;"></div>` // Inner left cover
+            });
+
+            // Content Leaves
+            // We have 5 pages.
+            // We need to distribute them.
+            // Page 1 -> Leaf 1 Front
+            // Page 2 -> Leaf 1 Back
+            // Page 3 -> Leaf 2 Front
+            // Page 4 -> Leaf 2 Back
+            // Page 5 -> Leaf 3 Front
+            // Back Cover -> Leaf 3 Back
+
+            // Helper to generate content HTML
+            const createPageContent = (pageData) => `
+                <div class="image-placeholder">
+                    <img src="${pageData.image}" alt="Memory">
+                </div>
+                <div class="text-caption">
+                    <p>${pageData.caption}</p>
+                </div>
+                <div class="page-number" style="position:absolute; bottom:10px; font-size:0.8rem;"></div>
+            `;
+
+            const backCoverContent = `
+                <div class="back cover-back">
+                    <h2>${bookContent.backCover.message}</h2>
+                    <p>${bookContent.backCover.subMessage}</p>
+                    <button class="btn" onclick="resetBook()">Close Book</button>
+                </div>
+            `;
+
+            let contentIndex = 0;
+            const totalContentPages = bookContent.pages.length;
+
+            // We need to loop until we've placed all content + back cover
+            // We'll treat Back Cover as just another "page" content for logic simplicity
+
+            // Calculate number of content leaves needed
+            // (5 content + 1 backcover) = 6 "faces". 6 faces / 2 faces per leaf = 3 leaves.
+            // Perfect.
+
+            // Leaf 1
+            leaves.push({
+                front: `<div class="front">${createPageContent(bookContent.pages[0])}</div>`,
+                back: `<div class="back">${createPageContent(bookContent.pages[1])}</div>`
+            });
+
+            // Leaf 2
+            leaves.push({
+                front: `<div class="front">${createPageContent(bookContent.pages[2])}</div>`,
+                back: `<div class="back">${createPageContent(bookContent.pages[3])}</div>`
+            });
+
+            // Leaf 3
+            leaves.push({
+                front: `<div class="front">${createPageContent(bookContent.pages[4])}</div>`,
+                back: backCoverContent // This is already a <div class="back">...</div> string
+            });
+
+            // Fix for Back content of Leaf 3:
+            // The `back` property above expects just the inner HTML if I wrap it, but here I provided the full div.
+            // Let's standardize.
+
+            // Refactoring generation loop for robustness
+            // Leaf 0 is cover.
+            // Subsequent leaves take 2 content items.
+
+            // Render Leaf 0
+            html += `
+                <div class="page" id="leaf-0" style="z-index: ${100}">
+                    ${leaves[0].front}
+                    ${leaves[0].back}
+                </div>
+            `;
+
+            // Render Content Leaves
+            for (let i = 1; i < leaves.length; i++) {
+                // Adjust z-index: lower means further down the stack
+                html += `
+                    <div class="page" id="leaf-${i}" style="z-index: ${100 - i}">
+                        ${leaves[i].front}
+                        ${leaves[i].back}
+                    </div>
+                `;
+            }
+
+            totalPages = leaves.length;
+            book.innerHTML = html;
+
+            // Add click listeners to pages for simple navigation
+            // We attach to the leaves.
+            // If you click a leaf that is currently "closed" (on right), it flips left (next).
+            // If you click a leaf that is "open" (on left), it flips right (prev).
+
+            for (let i = 0; i < totalPages; i++) {
+                const leaf = document.getElementById(`leaf-${i}`);
+                leaf.addEventListener('click', (e) => {
+                    // Prevent triggering if clicking buttons (handled separately)
+                    if (e.target.tagName === 'BUTTON') return;
+
+                    // Logic:
+                    // If we are at index i, and this leaf is index i, we flip forward?
+                    // Let's use a global state `currentLeafIndex`.
+                    // Initially 0 (Cover on top).
+
+                    // Actually, CSS book flip logic usually works by adding a class to the specific leaf.
+                    // Clicking the right side (front face) -> Flip to left.
+                    // Clicking the left side (back face) -> Flip to right.
+
+                    // However, due to Z-indexing, we only see the top-most right page or top-most left page.
+
+                    // Simple logic:
+                    // If clicked leaf is not flipped, flip it (Next).
+                    // If clicked leaf is flipped, unflip it (Prev).
+
+                    // Problem: If I click leaf 0 (Cover), it flips. Now leaf 1 is visible on right.
+                    // If I click leaf 1, it flips.
+                    // If I click leaf 1 (now on left), it should unflip.
+
+                    if (leaf.classList.contains('flipped')) {
+                        // It's on the left. Unflip it (go back).
+                        // Only allow if it's the top-most visible on left?
+                        // If leaf 2 is flipped, leaf 1 is covered on left.
+                        // So we should only be able to click the top-most flipped leaf.
+                        // That is the leaf with highest index that is flipped.
+
+                        // We can just rely on z-index logic if we manage it, or just let CSS pointer-events handle it?
+                        // CSS 3D transforms: an element rotated 180deg might cover elements 'behind' it in 3D space.
+                        prevPage();
+                    } else {
+                        // It's on the right. Flip it (go next).
+                        nextPage();
+                    }
+                });
+            }
+        }
+
+        let currentLeaf = -1; // -1 means no leaves flipped (Cover is closed/visible)
+        // actually, let's say "currentLeaf" indicates the index of the leaf currently on top of the LEFT stack.
+        // -1: No leaves on left. All on right. (Start)
+        // 0: Leaf 0 (Cover) is on left. Leaf 1 is visible on right.
+        // 1: Leaf 1 is on left. Leaf 2 is visible on right.
+        // ...
+        // 3: Leaf 3 is on left. Back cover visible.
+
+        function nextPage() {
+            if (currentLeaf < totalPages - 1) {
+                currentLeaf++;
+                const leaf = document.getElementById(`leaf-${currentLeaf}`);
+                leaf.classList.add('flipped');
+                leaf.style.zIndex = 100 + currentLeaf; // Bring to top of left stack?
+                // Actually, for Z-index:
+                // Right Stack: Lower indices are on top. (0, 1, 2...) -> 0 is top.
+                // Left Stack: Higher indices are on top. (0 flipped, 1 flipped...) -> 1 should be on top of 0.
+
+                // My initial render z-index was: 0:100, 1:99, 2:98...
+                // This is correct for Right Stack.
+
+                // When 0 flips:
+                // It becomes bottom of Left Stack.
+                // When 1 flips:
+                // It becomes top of Left Stack (above 0).
+
+                // So when flipped, we might need to adjust z-index or rely on 3D.
+                // In standard CSS books, if we just rotate, the z-ordering might be tricky.
+                // Often, we dynamically change z-index during transition.
+
+                // Simple fix: When a page is flipped, give it a high z-index?
+                // No, "Leaf 1" must cover "Leaf 0" when both are flipped.
+                // Leaf 0 z: 100. Leaf 1 z: 99.
+                // If both flipped, Leaf 0 (100) is physically on top of Leaf 1 (99) if we don't change z-index?
+                // Wait, if they are at same z=0 in 3d space, z-index rules.
+
+                // We need to invert z-order for the left stack.
+                // Let's just adjust z-index on flip.
+
+                leaf.style.zIndex = 200 + currentLeaf;
+            }
+        }
+
+        function prevPage() {
+            if (currentLeaf >= 0) {
+                const leaf = document.getElementById(`leaf-${currentLeaf}`);
+                leaf.classList.remove('flipped');
+
+                // Reset Z-Index to original right-stack order
+                // Leaf 0 orig: 100. Leaf 1 orig: 99.
+                // We can just calculate: 100 - currentLeaf
+
+                // Wait, transition delay? We want z-index to change *after* flip so it slides back under?
+                // Or immediately?
+                // If I unflip Leaf 1 (currently 201), it goes back to right.
+                // On right, it must be UNDER Leaf 0? No, Leaf 0 is on left.
+                // It must be ON TOP of Leaf 2 (which is on right).
+
+                // Original z-indices:
+                // 0: 100
+                // 1: 99
+                // 2: 98
+
+                // State: 0 flipped (200), 1 flipped (201).
+                // Unflip 1.
+                // 1 needs to go back to being on top of 2.
+                // If we set 1 back to 99, it is > 98. Correct.
+                // But it is < 200 (Leaf 0). So it goes behind Leaf 0?
+                // Leaf 0 is on Left. Leaf 1 is going to Right. They don't overlap.
+
+                // So simply restoring original z-index works.
+                // However, during the animation (0 to 180 or 180 to 0), we need to be careful.
+
+                // Let's add a small timeout for z-index change when flipping back?
+                // Usually standard implementation:
+                // Flip Right to Left: Increase Z immediately.
+                // Flip Left to Right: Decrease Z after half time?
+
+                // Let's try simple restoration.
+                setTimeout(() => {
+                   leaf.style.zIndex = 100 - parseInt(leaf.id.split('-')[1]);
+                }, 150); // Small delay to prevent clipping during start of anim
+
+                currentLeaf--;
+            }
+        }
+
+        function flipPage(pageNum) {
+            // Helper for the "Open" button (specifically for cover)
+            if (pageNum === 1) nextPage();
+        }
+
+        function resetBook() {
+            // Close all pages
+            // We need to do it in reverse order to look nice?
+            // Or just iterate down.
+
+            const closeNext = () => {
+                if (currentLeaf >= 0) {
+                    prevPage();
+                    setTimeout(closeNext, 100); // Cascading close
+                }
+            };
+            closeNext();
+        }
+
+        // --- Touch / Swipe Logic ---
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        document.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, false);
+
+        document.addEventListener('touchend', e => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleGesture();
+        }, false);
+
+        function handleGesture() {
+            if (touchEndX < touchStartX - 50) {
+                // Swipe Left -> Next Page
+                nextPage();
+            }
+
+            if (touchEndX > touchStartX + 50) {
+                // Swipe Right -> Prev Page
+                prevPage();
+            }
+        }
+
+        // Initialize
+        initBook();
+
+    </script>
+</body>
+</html>
